@@ -38,8 +38,14 @@ DEFINE_BPF_PROG("fuse/media", AID_ROOT, AID_MEDIA_RW, fuse_media)
 
             febo->bpf_action = FUSE_ACTION_REMOVE;
 
-            /* If the decision is easy, make it here for performance */
-            if (fa->error_in || (feo->attr.mode & 0001) ||
+            /*
+             * If the decision is easy, make it here for performance. Never
+             * fast-allow directories via world-execute (0001): restored or
+             * backup-created Android/{data,obb}/<pkg> dirs often carry 02777
+             * mode and must still go through MediaProvider's per-UID check.
+             */
+            if (fa->error_in ||
+                (((feo->attr.mode & 0170000) != 0040000) && (feo->attr.mode & 0001)) ||
                 ((feo->attr.mode & 0010) && gid == feo->attr.gid) ||
                 ((feo->attr.mode & 0100) && uid == feo->attr.uid))
                 return 0;
